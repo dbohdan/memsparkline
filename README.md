@@ -82,28 +82,29 @@ Samples are taken every 200 ms and a record is printed every 1000 ms. Use --wait
 to set both times at once.
 
 Arguments:
-  <command>      Command to run.
-  [<arg> ...]    Arguments to the command.
+  <command>      Command to run
+  [<arg> ...]    Arguments to the command
 
 Flags:
-  -h, --help               Show context-sensitive help.
+  -h, --help               Show context-sensitive help
   -d, --dump=path          File to append full memory usage history to when
-                           finished.
+                           finished
   -l, --length=n           Sparkline length (default: 20)
-  -m, --mem-format=fmt     Format string for memory amounts (default: %.1f)
+  -m, --mem-format=fmt     Format string for memory amounts (default: '%.1f')
   -n, --newlines           Print new sparkline on new line instead of over
-                           previous.
-  -o, --output=path        Output file to append to ('-' for standard error)
-                           (default: -)
-  -q, --quiet              Do not print sparklines, only final report.
+                           previous
+  -o, --output=path        Output file to append to ('-' for standard error,
+                           default: '-')
+  -q, --quiet              Do not print sparklines, only final report
   -r, --record=ms          How frequently to record/report memory usage in ms
                            (default: 1000)
   -s, --sample=ms          How frequently to sample memory usage in ms (default:
                            200)
-  -t, --time-format=fmt    Format string for run time (default: %d:%02d:%04.1f)
-  -V, --version            Print the version number and exit.
+  -t, --time-format=fmt    Format string for run time (default:
+                           '%d:%02d:%04.1f')
+  -V, --version            Print the version number and exit
   -w, --wait=ms            Set '--sample' and '--record' time simultaneously
-                           (that both options override).
+                           (that both options override)
 ```
 
 ### Samples and records
