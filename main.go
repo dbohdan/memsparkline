@@ -99,8 +99,7 @@ type config struct {
 
 // CLI is the command-line interface definition parsed by Kong.
 type CLI struct {
-	Command   string   `arg:"" help:"Command to run."           name:"command"`
-	Arguments []string `arg:"" help:"Arguments to the command." name:"arg"     optional:"" passthrough:"" sep:"none"`
+	Arguments []string `arg:"" help:"Command and arguments to run." name:"arg" passthrough:"partial" sep:"none"`
 
 	DumpPath   string           `help:"File to append full memory usage history to when finished"                      long:"dump"                                               name:"dump"        placeholder:"path" short:"d"`
 	Length     int              `default:"${default_length}"                                                           help:"Sparkline length"                                   long:"length"      placeholder:"n"    short:"l"`
@@ -190,9 +189,21 @@ func parseArgs() config {
 		os.Exit(exitBadUsage)
 	}
 
+	// Drop a leading end-of-options marker.
+	arguments := cli.Arguments
+	if len(arguments) > 0 && arguments[0] == "--" {
+		arguments = arguments[1:]
+	}
+
+	var command string
+	if len(arguments) > 0 {
+		command = arguments[0]
+		arguments = arguments[1:]
+	}
+
 	cfg := config{
-		arguments:  cli.Arguments,
-		command:    cli.Command,
+		arguments:  arguments,
+		command:    command,
 		dumpPath:   cli.DumpPath,
 		length:     cli.Length,
 		memFormat:  cli.MemFormat,
