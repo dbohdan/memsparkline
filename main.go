@@ -99,20 +99,20 @@ type config struct {
 
 // CLI is the command-line interface definition parsed by Kong.
 type CLI struct {
-	Command   string   `arg:""             name:"command"   help:"Command to run."`
-	Arguments []string `arg:"" optional:"" passthrough:"" sep:"none" name:"arg" help:"Arguments to the command."`
+	Command   string   `arg:"" help:"Command to run."           name:"command"`
+	Arguments []string `arg:"" help:"Arguments to the command." name:"arg"     optional:"" passthrough:"" sep:"none"`
 
-	DumpPath   string           `short:"d" long:"dump"        name:"dump"        placeholder:"path" help:"File to append full memory usage history to when finished"`
-	Length     int              `short:"l" long:"length"      placeholder:"n"    default:"${default_length}"      help:"Sparkline length"`
-	MemFormat  string           `short:"m" long:"mem-format"  placeholder:"fmt"  default:"${default_mem_format}"  help:"Format string for memory amounts"`
-	Newlines   bool             `short:"n" long:"newlines"                      help:"Print new sparkline on new line instead of over previous"`
-	OutputPath string           `short:"o" long:"output"      name:"output"      placeholder:"path" default:"${default_output_path}" help:"Output file to append to ('-' for standard error)"`
-	Quiet      bool             `short:"q" long:"quiet"                       help:"Do not print sparklines, only final report"`
-	Record     int              `short:"r" long:"record"      placeholder:"ms"   default:"${default_record_time}" help:"How frequently to record/report memory usage in ms"`
-	Sample     int              `short:"s" long:"sample"      placeholder:"ms"   default:"${default_sample_time}" help:"How frequently to sample memory usage in ms"`
-	TimeFormat string           `short:"t" long:"time-format" placeholder:"fmt"  default:"${default_time_format}" help:"Format string for run time"`
-	Version    kong.VersionFlag `short:"V" long:"version"                     help:"Print the version number and exit"`
-	Wait       int              `short:"w" long:"wait"        placeholder:"ms"                  help:"Set '--sample' and '--record' time simultaneously (that both options override)"`
+	DumpPath   string           `help:"File to append full memory usage history to when finished"                      long:"dump"                                               name:"dump"        placeholder:"path" short:"d"`
+	Length     int              `default:"${default_length}"                                                           help:"Sparkline length"                                   long:"length"      placeholder:"n"    short:"l"`
+	MemFormat  string           `default:"${default_mem_format}"                                                       help:"Format string for memory amounts"                   long:"mem-format"  placeholder:"fmt"  short:"m"`
+	Newlines   bool             `help:"Print new sparkline on new line instead of over previous"                       long:"newlines"                                           short:"n"`
+	OutputPath string           `default:"${default_output_path}"                                                      help:"Output file to append to ('-' for standard error)"  long:"output"      name:"output"      placeholder:"path" short:"o"`
+	Quiet      bool             `help:"Do not print sparklines, only final report"                                     long:"quiet"                                              short:"q"`
+	Record     int              `default:"${default_record_time}"                                                      help:"How frequently to record/report memory usage in ms" long:"record"      placeholder:"ms"   short:"r"`
+	Sample     int              `default:"${default_sample_time}"                                                      help:"How frequently to sample memory usage in ms"        long:"sample"      placeholder:"ms"   short:"s"`
+	TimeFormat string           `default:"${default_time_format}"                                                      help:"Format string for run time"                         long:"time-format" placeholder:"fmt"  short:"t"`
+	Version    kong.VersionFlag `help:"Print the version number and exit"                                              long:"version"                                            short:"V"`
+	Wait       int              `help:"Set '--sample' and '--record' time simultaneously (that both options override)" long:"wait"                                               placeholder:"ms"   short:"w"`
 }
 
 // Help returns the long help message printed by --help.
@@ -242,9 +242,8 @@ func formatHelpValue(value *kong.Value) string {
 		return help
 	}
 
-	endParen := false
-	help, endParen = strings.CutSuffix(help, ")")
-	if endParen {
+	help, hadClosingParen := strings.CutSuffix(help, ")")
+	if hadClosingParen {
 		help += ", "
 	} else {
 		help += " ("
@@ -486,14 +485,14 @@ func summarize(values []uint64, maximum uint64, start, end time.Time, memFormat,
 	result := strings.Builder{}
 
 	result.WriteString(" avg: ")
-	result.WriteString(fmt.Sprintf(memFormat, float64(avg)/usageDivisor))
+	fmt.Fprintf(&result, memFormat, float64(avg)/usageDivisor)
 	result.WriteString("\n max: ")
-	result.WriteString(fmt.Sprintf(memFormat, float64(maximum)/usageDivisor))
+	fmt.Fprintf(&result, memFormat, float64(maximum)/usageDivisor)
 	result.WriteString("\ntime: ")
 
 	hours, minutes, seconds := hmsDelta(start, end)
 
-	result.WriteString(fmt.Sprintf(timeFormat, hours, minutes, seconds))
+	fmt.Fprintf(&result, timeFormat, hours, minutes, seconds)
 
 	return result.String()
 }

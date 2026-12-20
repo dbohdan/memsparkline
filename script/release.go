@@ -15,6 +15,17 @@ const (
 	projectName      = "memsparkline"
 	distDir          = "dist"
 	sshKey           = ".ssh/git"
+
+	arch386   = "386"
+	archARM64 = "arm64"
+	archAMD64 = "amd64"
+
+	osAndroid = "android"
+	osDarwin  = "darwin"
+	osFreeBSD = "freebsd"
+	osLinux   = "linux"
+	osOpenBSD = "openbsd"
+	osWindows = "windows"
 )
 
 type BuildTarget struct {
@@ -36,17 +47,17 @@ func main() {
 	}
 
 	targets := []BuildTarget{
-		{"android", "arm64"},
-		{"darwin", "amd64"},
-		{"darwin", "arm64"},
-		{"freebsd", "amd64"},
-		{"linux", "amd64"},
-		{"linux", "arm64"},
-		{"linux", "riscv64"},
-		{"openbsd", "amd64"},
-		{"windows", "386"},
-		{"windows", "amd64"},
-		{"windows", "arm64"},
+		{osAndroid, archARM64},
+		{osDarwin, archAMD64},
+		{osDarwin, archARM64},
+		{osFreeBSD, archAMD64},
+		{osLinux, archAMD64},
+		{osLinux, archARM64},
+		{osLinux, "riscv64"},
+		{osOpenBSD, archAMD64},
+		{osWindows, arch386},
+		{osWindows, archAMD64},
+		{osWindows, archARM64},
 	}
 
 	for _, target := range targets {
@@ -66,7 +77,7 @@ func build(dir string, target BuildTarget, version string) error {
 	fmt.Printf("Building for %s/%s\n", target.os, target.arch)
 
 	ext := ""
-	if target.os == "windows" {
+	if target.os == osWindows {
 		ext = ".exe"
 	}
 
