@@ -4,6 +4,7 @@ on: [push, pull_request]
 
 env:
   GO_VERSION: '1.22'
+  GO_VERSION_MAC: '1.24'
   TASK_VERSION: 'v3.28'
 
 jobs:
@@ -15,19 +16,19 @@ jobs:
         os:
           - name: freebsd
             architecture: x86-64
-            version: '14.1'
+            version: '15.1'
             host: ubuntu-latest
 
           - name: openbsd
             architecture: x86-64
-            version: '7.5'
+            version: '8.0'
             host: ubuntu-latest
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Run CI script on ${{ matrix.os.name }}
-        uses: cross-platform-actions/action@v0.25.0
+        uses: cross-platform-actions/action@v1.8.0
         with:
           operating_system: ${{ matrix.os.name }}
           architecture: ${{ matrix.os.architecture }}
@@ -59,10 +60,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v7
       with:
         go-version: ${{ env.GO_VERSION }}
 
@@ -78,12 +79,12 @@ jobs:
     runs-on: macos-latest
     steps:
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v7
       with:
-        go-version: ${{ env.GO_VERSION }}
+        go-version: ${{ env.GO_VERSION_MAC }}
 
     - name: Install Task
       run: |
@@ -100,10 +101,10 @@ jobs:
       run: git config --global core.autocrlf false
 
     - name: Checkout
-      uses: actions/checkout@v4
+      uses: actions/checkout@v7
 
     - name: Set up Go
-      uses: actions/setup-go@v5
+      uses: actions/setup-go@v7
       with:
         go-version: ${{ env.GO_VERSION }}
 
@@ -116,7 +117,7 @@ jobs:
         task
 
     - name: Upload Windows binary
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: memsparkline-windows-amd64
         path: |
