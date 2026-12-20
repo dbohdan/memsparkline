@@ -97,10 +97,12 @@ type config struct {
 	wait       int
 }
 
-// CLI is the command-line interface definition parsed by Kong.
+// CLI is the command-line interface definition parsed by Kong. The command
+// and its arguments are split off before parsing (see splitArgs), so they are
+// only declared here to document them in the usage message.
 type CLI struct {
-	Command   string   `arg:"" help:"Command to run."           name:"command"`
-	Arguments []string `arg:"" help:"Arguments to the command." name:"arg"     optional:"" passthrough:"" sep:"none"`
+	Command   string   `arg:"" help:"Command to run."           name:"command" optional:""`
+	Arguments []string `arg:"" help:"Arguments to the command." name:"arg"     optional:""`
 
 	DumpPath   string           `help:"File to append full memory usage history to when finished"                      long:"dump"                                               name:"dump"        placeholder:"path" short:"d"`
 	Length     int              `default:"${default_length}"                                                           help:"Sparkline length"                                   long:"length"      placeholder:"n"    short:"l"`
@@ -157,6 +159,50 @@ func (mt *MemoryTracker) History(count int) ([]int64, []uint64, uint64) {
 	return timestampsCopy, valuesCopy, mt.maximum
 }
 
+// valueOptions are the memsparkline options that take a value. They are used
+// to find where memsparkline's own options end and the command begins, so
+// that a value such as "-w 2000" is not mistaken for the command.
+var valueOptions = map[string]bool{
+	"-d": true, "--dump": true,
+	"-l": true, "--length": true,
+	"-m": true, "--mem-format": true,
+	"-o": true, "--output": true,
+	"-r": true, "--record": true,
+	"-s": true, "--sample": true,
+	"-t": true, "--time-format": true,
+	"-w": true, "--wait": true,
+}
+
+// splitArgs splits the command line into memsparkline's own arguments and
+// the command to run with its arguments. Flag parsing stops at the first
+// token that is neither an option nor the value of an option (or at the "--"
+// end-of-options marker), so the command and everything after it are never
+// interpreted as memsparkline's flags. A leading "--" is dropped, since it
+// only separates the options from the command.
+func splitArgs(args []string) ([]string, []string) {
+	for i := 0; i < len(args); i++ {
+		arg := args[i]
+
+		if arg == "--" {
+			// Drop the end-of-options marker and take the rest verbatim.
+			return args[:i], args[i+1:]
+		}
+
+		if !strings.HasPrefix(arg, "-") {
+			// The first non-option token starts the command.
+			return args[:i], args[i:]
+		}
+
+		// Skip the value of an option that takes one, so that it is not
+		// mistaken for the command.
+		if valueOptions[arg] {
+			i++
+		}
+	}
+
+	return args, nil
+}
+
 // parseArgs parses the command line and returns the configuration.
 // It prints help or the version and exits when requested, and exits with a
 // usage error when the command line is invalid.
@@ -182,7 +228,12 @@ func parseArgs() config {
 		os.Exit(exitError)
 	}
 
-	ctx, err := parser.Parse(os.Args[1:])
+	// Only memsparkline's own options are parsed by Kong. The command and its
+	// arguments are taken verbatim so that flags belonging to the command
+	// (for example "-hf") are not mistaken for memsparkline's.
+	optArgs, commandAndArgs := splitArgs(os.Args[1:])
+
+	ctx, err := parser.Parse(optArgs)
 	if err != nil {
 		// Print a short usage message and the error to stderr, then exit.
 		fmt.Fprintf(os.Stderr, "Usage: %s <command> [<arg> ...] [flags]\n", filepath.Base(os.Args[0]))
@@ -190,9 +241,24 @@ func parseArgs() config {
 		os.Exit(exitBadUsage)
 	}
 
+	var command string
+	var arguments []string
+
+	if len(commandAndArgs) > 0 {
+		command = commandAndArgs[0]
+		arguments = commandAndArgs[1:]
+	}
+
+	if command == "" {
+		// Print a usage message and exit, as the command is required.
+		fmt.Fprintf(os.Stderr, "Usage: %s <command> [<arg> ...] [flags]\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "\nError: command is required\n")
+		os.Exit(exitBadUsage)
+	}
+
 	cfg := config{
-		arguments:  cli.Arguments,
-		command:    cli.Command,
+		arguments:  arguments,
+		command:    command,
 		dumpPath:   cli.DumpPath,
 		length:     cli.Length,
 		memFormat:  cli.MemFormat,
