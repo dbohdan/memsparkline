@@ -73,56 +73,37 @@ It displays correctly on Windows 10 with the font NSimSun.
 ### Usage
 
 ```none
-Usage: memsparkline [-h] [-V] [-d path] [-l n] [-m fmt] [-n] [-o path] [-q] [-t
-fmt] [-w ms] [--] command [arg ...]
+Usage: memsparkline <command> [<arg> ...] [flags]
 
-Track the RAM usage (resident set size) of a process and its descendants in
-real time.
+Track the RAM usage (resident set size) of a process and its descendants in real
+time.
+
+Samples are taken every 200 ms and a record is printed every 1000 ms. Use --wait
+to set both times at once.
 
 Arguments:
-  command
-          Command to run
+  <command>      Command to run.
+  [<arg> ...]    Arguments to the command.
 
-  [arg ...]
-          Arguments to the command
-
-Options:
-  -h, --help
-          Print this help message and exit
-
-  -V, --version
-          Print the version number and exit
-
-  -d, --dump path
-          File to append full memory usage history to when finished
-
-  -l, --length n
-          Sparkline length (default: 20)
-
-  -m, --mem-format fmt
-          Format string for memory amounts (default: '%.1f')
-
-  -n, --newlines
-          Print new sparkline on new line instead of over previous
-
-  -o, --output path
-          Output file to append to ('-' for standard error)
-
-  -q, --quiet
-          Do not print sparklines, only final report
-
-  -r, --record ms
-          How frequently to record/report memory usage in ms (default: 1000)
-
-  -s, --sample ms
-          How frequently to sample memory usage in ms (default: 200)
-
-  -t, --time-format fmt
-          Format string for run time (default: '%d:%02d:%04.1f')
-
-  -w, --wait ms
-          Set '--sample' and '--record' time simultaneously (that both options
-override)
+Flags:
+  -h, --help               Show context-sensitive help.
+  -d, --dump=path          File to append full memory usage history to when
+                           finished.
+  -l, --length=n           Sparkline length (default: 20)
+  -m, --mem-format=fmt     Format string for memory amounts (default: %.1f)
+  -n, --newlines           Print new sparkline on new line instead of over
+                           previous.
+  -o, --output=path        Output file to append to ('-' for standard error)
+                           (default: -)
+  -q, --quiet              Do not print sparklines, only final report.
+  -r, --record=ms          How frequently to record/report memory usage in ms
+                           (default: 1000)
+  -s, --sample=ms          How frequently to sample memory usage in ms (default:
+                           200)
+  -t, --time-format=fmt    Format string for run time (default: %d:%02d:%04.1f)
+  -V, --version            Print the version number and exit.
+  -w, --wait=ms            Set '--sample' and '--record' time simultaneously
+                           (that both options override).
 ```
 
 ### Samples and records

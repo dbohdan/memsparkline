@@ -1,4 +1,4 @@
-// Copyright (c) 2020, 2022-2025 D. Bohdan
+// Copyright (c) 2020, 2022-2026 D. Bohdan
 //
 // Permission is hereby granted, free of charge, to any person obtaining a copy
 // of this software and associated documentation files (the "Software"), to deal
@@ -25,7 +25,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"os/signal"
@@ -36,14 +35,13 @@ import (
 	"sync"
 	"syscall"
 	"time"
+	"unicode"
 
-	"github.com/mitchellh/go-wordwrap"
+	"github.com/alecthomas/kong"
 	"github.com/shirou/gopsutil/v4/process"
-	"golang.org/x/term"
 )
 
 const (
-	exitOK       = 0
 	exitError    = 1
 	exitBadUsage = 2
 
@@ -99,6 +97,30 @@ type config struct {
 	wait       int
 }
 
+// CLI is the command-line interface definition parsed by Kong.
+type CLI struct {
+	Command   string   `arg:""             name:"command"   help:"Command to run."`
+	Arguments []string `arg:"" optional:"" passthrough:"" sep:"none" name:"arg" help:"Arguments to the command."`
+
+	DumpPath   string           `short:"d" long:"dump"        name:"dump"        placeholder:"path" help:"File to append full memory usage history to when finished"`
+	Length     int              `short:"l" long:"length"      placeholder:"n"    default:"${default_length}"      help:"Sparkline length"`
+	MemFormat  string           `short:"m" long:"mem-format"  placeholder:"fmt"  default:"${default_mem_format}"  help:"Format string for memory amounts"`
+	Newlines   bool             `short:"n" long:"newlines"                      help:"Print new sparkline on new line instead of over previous"`
+	OutputPath string           `short:"o" long:"output"      name:"output"      placeholder:"path" default:"${default_output_path}" help:"Output file to append to ('-' for standard error)"`
+	Quiet      bool             `short:"q" long:"quiet"                       help:"Do not print sparklines, only final report"`
+	Record     int              `short:"r" long:"record"      placeholder:"ms"   default:"${default_record_time}" help:"How frequently to record/report memory usage in ms"`
+	Sample     int              `short:"s" long:"sample"      placeholder:"ms"   default:"${default_sample_time}" help:"How frequently to sample memory usage in ms"`
+	TimeFormat string           `short:"t" long:"time-format" placeholder:"fmt"  default:"${default_time_format}" help:"Format string for run time"`
+	Version    kong.VersionFlag `short:"V" long:"version"                     help:"Print the version number and exit"`
+	Wait       int              `short:"w" long:"wait"        placeholder:"ms"                  help:"Set '--sample' and '--record' time simultaneously (that both options override)"`
+}
+
+// Help returns the long help message printed by --help.
+func (CLI) Help() string {
+	return `Samples are taken every 200 ms and a record is printed every 1000 ms.
+Use --wait to set both times at once.`
+}
+
 type MemoryTracker struct {
 	timestamps []int64
 	values     []uint64
@@ -135,248 +157,107 @@ func (mt *MemoryTracker) History(count int) ([]int64, []uint64, uint64) {
 	return timestampsCopy, valuesCopy, mt.maximum
 }
 
-func wrapForTerm(s string) string {
-	width, _, err := term.GetSize(int(os.Stdin.Fd()))
-	if err != nil {
-		return s
-	}
-
-	//nolint:gosec
-	return wordwrap.WrapString(s, uint(width))
-}
-
-func usage(w io.Writer) {
-	s := fmt.Sprintf(
-		`Usage: %s [-h] [-V] [-d path] [-l n] [-m fmt] [-n] [-o path] [-q] [-t fmt] [-w ms] [--] command [arg ...]`,
-		filepath.Base(os.Args[0]),
-	)
-
-	fmt.Fprintln(w, wrapForTerm(s))
-}
-
-func help() {
-	usage(os.Stdout)
-
-	s := fmt.Sprintf(`
-Track the RAM usage (resident set size) of a process and its descendants in real time.
-
-Arguments:
-  command
-          Command to run
-
-  [arg ...]
-          Arguments to the command
-
-Options:
-  -h, --help
-          Print this help message and exit
-
-  -V, --version
-          Print the version number and exit
-
-  -d, --dump path
-          File to append full memory usage history to when finished
-
-  -l, --length n
-          Sparkline length (default: %d)
-
-  -m, --mem-format fmt
-          Format string for memory amounts (default: '%v')
-
-  -n, --newlines
-          Print new sparkline on new line instead of over previous
-
-  -o, --output path
-          Output file to append to ('%v' for standard error)
-
-  -q, --quiet
-          Do not print sparklines, only final report
-
-  -r, --record ms
-          How frequently to record/report memory usage in ms (default: %d)
-
-  -s, --sample ms
-          How frequently to sample memory usage in ms (default: %d)
-
-  -t, --time-format fmt
-          Format string for run time (default: '%v')
-
-  -w, --wait ms
-          Set '--sample' and '--record' time simultaneously (that both options override)
-`,
-		defaultLength,
-		defaultMemFormat,
-		defaultOutputPath,
-		defaultRecordTime,
-		defaultSampleTime,
-		defaultTimeFormat,
-	)
-
-	fmt.Print(wrapForTerm(s))
-}
-
+// parseArgs parses the command line and returns the configuration.
+// It prints help or the version and exits when requested, and exits with a
+// usage error when the command line is invalid.
 func parseArgs() config {
-	cfg := config{
-		arguments:  []string{},
-		command:    "",
-		dumpPath:   defaultDumpPath,
-		length:     defaultLength,
-		memFormat:  defaultMemFormat,
-		newlines:   defaultNewlines,
-		outputPath: defaultOutputPath,
-		quiet:      defaultQuiet,
-		record:     defaultRecordTime,
-		sample:     defaultSampleTime,
-		timeFormat: defaultTimeFormat,
-		wait:       defaultWait,
+	var cli CLI
+
+	parser, err := kong.New(&cli,
+		kong.Name(filepath.Base(os.Args[0])),
+		kong.Description("Track the RAM usage (resident set size) of a process and its descendants in real time."),
+		kong.ValueFormatter(formatHelpValue),
+		kong.Vars{
+			"default_length":      strconv.Itoa(defaultLength),
+			"default_mem_format":  defaultMemFormat,
+			"default_output_path": defaultOutputPath,
+			"default_record_time": strconv.Itoa(defaultRecordTime),
+			"default_sample_time": strconv.Itoa(defaultSampleTime),
+			"default_time_format": defaultTimeFormat,
+			"version":             version,
+		},
+	)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Error:", err)
+		os.Exit(exitError)
 	}
 
-	usageError := func(message string, badValue any) {
-		usage(os.Stderr)
-		fmt.Fprintf(os.Stderr, "\nError: "+message+"\n", badValue)
+	ctx, err := parser.Parse(os.Args[1:])
+	if err != nil {
+		// Print a short usage message and the error to stderr, then exit.
+		fmt.Fprintf(os.Stderr, "Usage: %s <command> [<arg> ...] [flags]\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "\nError: %v\n", err)
 		os.Exit(exitBadUsage)
 	}
 
-	// Parse the command-line flags.
-	printHelp := false
-	printVersion := false
-
-	recondTimeSet := false
-	sampleTimeSet := false
-	waitTimeSet := false
-
-	var i int
-	nextArg := func(flag string) string {
-		i++
-
-		if i >= len(os.Args) {
-			usageError("no value for option: %s", flag)
-		}
-
-		return os.Args[i]
+	cfg := config{
+		arguments:  cli.Arguments,
+		command:    cli.Command,
+		dumpPath:   cli.DumpPath,
+		length:     cli.Length,
+		memFormat:  cli.MemFormat,
+		newlines:   cli.Newlines,
+		outputPath: cli.OutputPath,
+		quiet:      cli.Quiet,
+		record:     cli.Record,
+		sample:     cli.Sample,
+		timeFormat: cli.TimeFormat,
+		wait:       cli.Wait,
 	}
 
-	for i = 1; i < len(os.Args); i++ {
-		arg := os.Args[i]
-
-		if arg == "--" {
-			i++
-
-			break
-		}
-
-		if !strings.HasPrefix(arg, "-") {
-			break
-		}
-
-		switch arg {
-		case "-d", "--dump":
-			cfg.dumpPath = nextArg(arg)
-
-		case "-h", "--help":
-			printHelp = true
-
-		case "-l", "--length":
-			value := nextArg(arg)
-
-			length, err := strconv.Atoi(value)
-			if err != nil {
-				usageError("invalid length: %v", value)
-			}
-
-			cfg.length = length
-
-		case "-m", "--mem-format":
-			cfg.memFormat = nextArg(arg)
-
-		case "-n", "--newlines":
-			cfg.newlines = true
-
-		case "-o", "--output":
-			cfg.outputPath = nextArg(arg)
-
-		case "-q", "--quiet":
-			cfg.quiet = true
-
-		case "-r", "--record":
-			value := nextArg(arg)
-
-			record, err := strconv.Atoi(value)
-			if err != nil {
-				usageError("invalid record time: %v", value)
-			}
-
-			cfg.record = record
-			recondTimeSet = true
-
-		case "-s", "--sample":
-			value := nextArg(arg)
-
-			sample, err := strconv.Atoi(value)
-			if err != nil {
-				usageError("invalid sample time: %v", value)
-			}
-
-			cfg.sample = sample
-			sampleTimeSet = true
-
-		case "-t", "--time-format":
-			cfg.timeFormat = nextArg(arg)
-
-		case "-V", "--version":
-			printVersion = true
-
-		case "-w", "--wait":
-			value := nextArg(arg)
-
-			wait, err := strconv.Atoi(value)
-			if err != nil {
-				usageError("invalid wait time: %v", value)
-			}
-
-			cfg.wait = wait
-			waitTimeSet = true
-
-		default:
-			usageError("unknown option: %v", arg)
-		}
-	}
-
-	if printHelp {
-		help()
-		os.Exit(exitOK)
-	}
-
-	if printVersion {
-		fmt.Println(version)
-		os.Exit(exitOK)
-	}
-
-	// Ensure we have a command.
-	if i >= len(os.Args) {
-		usageError("command is required%v", "")
-	}
-
-	// Set the command and arguments.
-	cfg.command = os.Args[i]
-	if i+1 < len(os.Args) {
-		cfg.arguments = os.Args[i+1:]
-	} else {
+	if cfg.arguments == nil {
 		cfg.arguments = []string{}
 	}
 
 	// Handle the wait option.
-	if waitTimeSet {
-		if !recondTimeSet {
+	if flagSet(ctx, "wait") {
+		if !flagSet(ctx, "record") {
 			cfg.record = cfg.wait
 		}
 
-		if !sampleTimeSet {
+		if !flagSet(ctx, "sample") {
 			cfg.sample = cfg.wait
 		}
 	}
 
 	return cfg
+}
+
+// flagSet reports whether the named flag was given on the command line.
+func flagSet(ctx *kong.Context, name string) bool {
+	for _, path := range ctx.Path {
+		if path.Flag != nil && path.Flag.Name == name && !path.Resolved {
+			return true
+		}
+	}
+
+	return false
+}
+
+// formatHelpValue formats a value's help text, appending its default value when it has one.
+func formatHelpValue(value *kong.Value) string {
+	help, _ := strings.CutSuffix(kong.DefaultHelpValueFormatter(value), ".")
+
+	if !value.HasDefault || value.Default == "" {
+		return help
+	}
+
+	endParen := false
+	help, endParen = strings.CutSuffix(help, ")")
+	if endParen {
+		help += ", "
+	} else {
+		help += " ("
+	}
+
+	defaultValue := value.Default
+	if strings.ContainsFunc(defaultValue, func(r rune) bool {
+		return !unicode.IsDigit(r)
+	}) {
+		defaultValue = fmt.Sprintf("'%s'", defaultValue)
+	}
+
+	return fmt.Sprintf("%sdefault: %s)", help, defaultValue)
 }
 
 func main() {

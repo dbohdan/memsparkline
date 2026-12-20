@@ -3,9 +3,8 @@ module dbohdan.com/memsparkline
 go 1.22
 
 require (
-	github.com/mitchellh/go-wordwrap v1.0.1
+	github.com/alecthomas/kong v1.17.0
 	github.com/shirou/gopsutil/v4 v4.24.10
-	golang.org/x/term v0.29.0
 )
 
 require (
