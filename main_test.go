@@ -47,6 +47,10 @@ func getSleepCommand(args ...string) []string {
 	return append([]string{"test/sleep/sleep"}, args...)
 }
 
+func getEchoCommand(args ...string) []string {
+	return append([]string{"test/echo/echo"}, args...)
+}
+
 func TestUsage(t *testing.T) {
 	_, stderr, _ := runMemsparkline(t)
 	if matched, _ := regexp.MatchString("^Usage", stderr); !matched {
@@ -206,6 +210,23 @@ func TestTwoDoubleDashes(t *testing.T) {
 
 	if !strings.Contains(stdout, "\n") {
 		t.Error("Expected newline in output")
+	}
+}
+
+func TestCommandOptionsPassthrough(t *testing.T) {
+	// memsparkline's own options come first, then the command and its options.
+	args := append([]string{"-q", "-w", "50"}, getEchoCommand("-hf", "model", "--temp", "1.0")...)
+
+	stdout, _, _ := runMemsparkline(t, args...)
+
+	for _, want := range []string{"-hf", "model", "--temp", "1.0"} {
+		if !strings.Contains(stdout, want+"\n") {
+			t.Errorf("Expected %q to be passed through to the command, got:\n%s", want, stdout)
+		}
+	}
+
+	if strings.Contains(stdout, "Usage:") {
+		t.Error("Expected no usage message; command flags must not trigger memsparkline's help")
 	}
 }
 

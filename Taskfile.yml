@@ -3,6 +3,7 @@ version: '3'
 vars:
   TEST_HELPERS: |
     test/sleep
+    test/echo
 
 env:
   CGO_ENABLED: 0
