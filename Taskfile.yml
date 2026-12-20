@@ -59,6 +59,19 @@ tasks:
     status:
       - '{{range $i, $path := .TEST_HELPERS | trim | splitLines}}{{if $i}} && {{end}}test -f {{$path | shellQuote}}/{{$path | base | shellQuote}}{{exeExt}}{{end}}'
 
+  doc:readme:
+    desc: 'Update the usage section in "README.md" with current help'
+    run: once
+    deps:
+      - build:memsparkline
+    cmds:
+      - go run ./script/readme ./memsparkline{{exeExt}} --help
+    sources:
+      - main.go
+      - script/readme/main.go
+    generates:
+      - README.md
+
   check:
     desc: 'Build, format, lint, and test everything'
     deps:

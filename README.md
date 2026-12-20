@@ -72,8 +72,9 @@ It displays correctly on Windows 10 with the font NSimSun.
 
 ### Usage
 
+<!-- BEGIN USAGE -->
 ```none
-Usage: memsparkline <command> [<arg> ...] [flags]
+Usage: memsparkline <arg> ... [flags]
 
 Track the RAM usage (resident set size) of a process and its descendants in real
 time.
@@ -82,8 +83,7 @@ Samples are taken every 200 ms and a record is printed every 1000 ms. Use --wait
 to set both times at once.
 
 Arguments:
-  <command>      Command to run
-  [<arg> ...]    Arguments to the command
+  <arg> ...    Command and arguments to run
 
 Flags:
   -h, --help               Show context-sensitive help
@@ -106,6 +106,7 @@ Flags:
   -w, --wait=ms            Set '--sample' and '--record' time simultaneously
                            (that both options override)
 ```
+<!-- END USAGE -->
 
 ### Samples and records
 
