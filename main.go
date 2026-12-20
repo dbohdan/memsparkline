@@ -184,7 +184,7 @@ func parseArgs() config {
 	ctx, err := parser.Parse(os.Args[1:])
 	if err != nil {
 		// Print a short usage message and the error to stderr, then exit.
-		fmt.Fprintf(os.Stderr, "Usage: %s <command> [<arg> ...] [flags]\n", filepath.Base(os.Args[0]))
+		fmt.Fprintf(os.Stderr, "Usage: %s <arg> ... [flags]\n", filepath.Base(os.Args[0]))
 		fmt.Fprintf(os.Stderr, "\nError: %v\n", err)
 		os.Exit(exitBadUsage)
 	}
